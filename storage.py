@@ -45,6 +45,29 @@ def init_db(db_path: Path = DB_PATH) -> None:
                 FOREIGN KEY (document_id) REFERENCES documents (id)
             )
         """)
+
+        columns = {
+            row[1]
+            for row in conn.execute(
+                "PRAGMA table_info(chunks)"
+            ).fetchall()
+        }
+
+        if "page_number" not in columns:
+            conn.execute(
+                "ALTER TABLE chunks ADD COLUMN page_number INTEGER"
+            )
+
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS document_index (
+                document_id INTEGER PRIMARY KEY,
+                indexed_sha256 TEXT,
+                status TEXT NOT NULL,
+                error_message TEXT,
+                indexed_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (document_id) REFERENCES documents (id)
+            )
+        """)
         conn.commit()
 
 
@@ -119,3 +142,31 @@ def record_document(
             (source_url, page_url, link_text, local_path, sha256, status, error_message),
         )
         conn.commit()
+
+
+def add_source(url: str, db_path: Path = DB_PATH) -> bool:
+    """Registra una nueva URL sin duplicar fuentes existentes."""
+
+    init_db(db_path)
+
+    with sqlite3.connect(db_path) as conn:
+        cursor = conn.execute(
+            "INSERT OR IGNORE INTO sources (url, active) VALUES (?, 1)",
+            (url.strip(),)
+        )
+        conn.commit()
+
+        return cursor.rowcount > 0
+
+
+def get_active_sources(db_path: Path = DB_PATH) -> list[str]:
+    """Obtiene las URLs de las fuentes activas."""
+
+    init_db(db_path)
+
+    with sqlite3.connect(db_path) as conn:
+        rows = conn.execute(
+            "SELECT url FROM sources WHERE active = 1 ORDER BY id"
+        ).fetchall()
+
+    return [row[0] for row in rows]

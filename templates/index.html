@@ -1,0 +1,320 @@
+
+<!DOCTYPE html>
+<html lang="es" data-bs-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Buscador de Actas - Facultad de Ingeniería</title>
+
+    <link
+        href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css"
+        rel="stylesheet"
+    >
+</head>
+
+<body>
+
+    <main class="container py-5">
+
+        <div class="d-flex justify-content-end mb-3">
+            <button
+                type="button"
+                id="theme-toggle"
+                class="btn btn-outline-secondary"
+            >
+                🌙 Modo oscuro
+            </button>
+        </div>
+
+        <header class="text-center mb-4">
+            <h1 class="mb-2">Buscador de Actas</h1>
+            <p class="text-muted">
+                Facultad Interdisciplinaria de Ingeniería
+                - Universidad de Sonora
+            </p>
+        </header>
+
+        <section class="card shadow-sm mb-4">
+            <div class="card-body">
+
+                <h2 class="h5 mb-3">Agregar nueva fuente</h2>
+
+                <form method="POST" action="/agregar-fuente">
+                    <div class="input-group">
+                        <input
+                            type="url"
+                            name="url"
+                            class="form-control"
+                            placeholder="https://ejemplo.com/actas/"
+                            required
+                        >
+
+                        <button type="submit" class="btn btn-success">
+                            Agregar URL
+                        </button>
+                    </div>
+                </form>
+
+                {% if mensaje %}
+                    <div class="alert alert-{{ tipo_mensaje }} mt-3 mb-0">
+                        {{ mensaje }}
+                    </div>
+                {% endif %}
+
+            </div>
+        </section>
+
+        <section class="card shadow-sm mb-4">
+            <div class="card-body">
+
+                <h2 class="h5 mb-3">Fuentes registradas</h2>
+
+                {% if sources %}
+                    <ul class="list-group list-group-flush">
+                        {% for source in sources %}
+                            <li class="list-group-item text-break">
+                                <a
+                                    href="{{ source }}"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                >
+                                    {{ source }}
+                                </a>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% else %}
+                    <p class="text-muted mb-0">
+                        No hay fuentes registradas.
+                    </p>
+                {% endif %}
+
+            </div>
+        </section>
+
+        <section class="card shadow-sm mb-4">
+            <div class="card-body">
+
+                <h2 class="h5 mb-3">Recopilación de documentos</h2>
+
+                <p class="text-muted">
+                    Inicia el recorrido de las fuentes registradas para localizar
+                    y descargar los documentos PDF disponibles.
+                </p>
+
+                <form method="POST" action="/ejecutar-scraping">
+                    <button type="submit" class="btn btn-primary">
+                        Ejecutar recopilación
+                    </button>
+                </form>
+
+                {% if scraping_stats %}
+                    <hr>
+
+                    <h3 class="h6">Resumen de recopilación</h3>
+
+                    <ul class="mb-0">
+                        <li>
+                            Páginas visitadas:
+                            {{ scraping_stats.pages_visited }}
+                        </li>
+                        <li>
+                            PDFs descargados:
+                            {{ scraping_stats.pdfs_downloaded }}
+                        </li>
+                        <li>
+                            PDFs omitidos:
+                            {{ scraping_stats.pdfs_skipped }}
+                        </li>
+                        <li>
+                            Errores:
+                            {{ scraping_stats.errors }}
+                        </li>
+                    </ul>
+                {% endif %}
+
+            </div>
+        </section>
+
+        <section class="card shadow-sm p-4 mb-4">
+            <h2 class="h4">Indexación de documentos</h2>
+
+            <p>
+                Procesa los archivos PDF descargados para extraer su texto
+                y almacenarlo en la base de datos para las búsquedas.
+            </p>
+
+            <form method="POST" action="/ejecutar-indexacion">
+                <button type="submit" class="btn btn-primary">
+                    Indexar documentos pendientes
+                </button>
+            </form>
+
+            {% if indexing_stats %}
+                <hr>
+
+                <h3 class="h5">Resultado de la indexación</h3>
+
+                <ul class="mb-0">
+                    <li>Documentos pendientes: {{ indexing_stats.total }}</li>
+                    <li>Indexados correctamente: {{ indexing_stats.indexed }}</li>
+                    <li>Sin texto extraíble: {{ indexing_stats.no_text }}</li>
+                    <li>Con errores: {{ indexing_stats.error }}</li>
+                </ul>
+            {% endif %}
+        </section>
+
+        <section class="card shadow-sm mb-4">
+            <div class="card-body">
+
+                <form method="POST" action="/">
+                    <div class="input-group">
+                        <input
+                            type="text"
+                            name="query"
+                            class="form-control"
+                            placeholder="Escriba lo que desea buscar..."
+                            value="{{ query }}"
+                        >
+
+                        <button type="submit" class="btn btn-primary">
+                            Buscar
+                        </button>
+                    </div>
+                </form>
+                {% if searched and not query %}
+                    <div class="alert alert-warning mt-3 mb-0">
+                        Escriba una consulta antes de realizar la búsqueda.
+                    </div>
+                {% endif %}
+            </div>
+        </section>
+
+        {% if query %}
+
+            <h2 class="h5 mb-3">
+                Resultados para: "{{ query }}"
+            </h2>
+
+            {% if results %}
+
+                <p class="text-muted">
+                    Se encontraron {{ total_results }} resultados.
+                </p>
+
+                {% for result in results %}
+
+                    <article class="card shadow-sm mb-3">
+                        <div class="card-body">
+
+                            <h3 class="h5">
+                                {{ result.title or "Documento sin título" }}
+                            </h3>
+
+                            <p class="text-muted small mb-2">
+                                Página: {{ result.page_number }}
+                                |
+                                Relevancia:
+                                {{ "%.2f"|format(result.relevance * 100) }}%
+                            </p>
+
+                            <div class="bg-light border rounded p-3 mb-3"
+                                 style="white-space: pre-wrap;">{{ result.highlighted_context }}</div>
+
+                            <a
+                                href="{{ result.source_url }}"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                class="btn btn-outline-primary btn-sm"
+                            >
+                                Consultar PDF
+                            </a>
+
+                            <a
+                                href="{{ result.page_url }}"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                class="btn btn-outline-secondary btn-sm"
+                            >
+                                Página de origen
+                            </a>
+
+                        </div>
+                    </article>
+
+                {% endfor %}
+
+<nav class="mt-4" aria-label="Paginación de resultados">
+    <ul class="pagination justify-content-center">
+
+        <li class="page-item {% if page <= 1 %}disabled{% endif %}">
+            <a
+                class="page-link"
+                href="{{ url_for('index', query=query, page=page-1) }}"
+            >
+                Anterior
+            </a>
+        </li>
+
+        <li class="page-item disabled">
+            <span class="page-link">
+                Página {{ page }} de {{ total_pages }}
+            </span>
+        </li>
+
+        <li class="page-item {% if page >= total_pages %}disabled{% endif %}">
+            <a
+                class="page-link"
+                href="{{ url_for('index', query=query, page=page+1) }}"
+            >
+                Siguiente
+            </a>
+        </li>
+
+    </ul>
+</nav>
+
+            {% else %}
+
+                <div class="alert alert-warning">
+                    No se encontraron resultados para esta consulta.
+                </div>
+
+            {% endif %}
+
+        {% endif %}
+
+    </main>
+
+    <script>
+    const themeToggle = document.getElementById("theme-toggle");
+    const htmlElement = document.documentElement;
+
+    function applyTheme(theme) {
+        htmlElement.setAttribute("data-bs-theme", theme);
+
+        if (theme === "dark") {
+            themeToggle.textContent = "☀️ Modo claro";
+        } else {
+            themeToggle.textContent = "🌙 Modo oscuro";
+        }
+
+        localStorage.setItem("theme", theme);
+    }
+
+    const savedTheme = localStorage.getItem("theme") || "light";
+
+    applyTheme(savedTheme);
+
+    themeToggle.addEventListener("click", () => {
+        const currentTheme = htmlElement.getAttribute("data-bs-theme");
+
+        const newTheme = currentTheme === "light" ? "dark" : "light";
+
+        applyTheme(newTheme);
+    });
+    </script>
+
+</body>
+</html>
